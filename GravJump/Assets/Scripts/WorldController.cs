@@ -26,11 +26,10 @@ public class WorldController : MonoBehaviour
             var body = newBody.GetComponent<Rigidbody>();
             var r = Vector3.Distance(body.transform.position, transform.position);
             var orbitalSpeed = Mathf.Sqrt(GravityConst * (GetComponent<Rigidbody>().mass + body.GetComponent<Rigidbody>().mass) / r);
-            body.velocity = direction * orbitalSpeed;
+            body.linearVelocity = direction * orbitalSpeed;
         }
 
         massiveBodySamples.ForEach(element => element.gameObject.SetActive(false));
-        ;
     }
 
     // Update is called once per frame

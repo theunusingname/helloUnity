@@ -27,7 +27,7 @@ public class MassiveBody : MonoBehaviour
         var position = transform.position;
         if (rb != null)
         {
-            Vector3 velocity = rb.velocity;
+            Vector3 velocity = rb.linearVelocity;
 
             // Рисуем линию из позиции объекта в направлении скорости
             Debug.DrawRay(position, velocity, Color.red);

@@ -268,6 +268,18 @@ var rawMap = mapGo.AddComponent<RawImage>();
 rawMap.texture = mapRt;
 rawMap.raycastTarget = false;
 
+var trajectoryGo = new GameObject("Trajectory", typeof(RectTransform));
+trajectoryGo.transform.SetParent(mapGo.transform, false);
+var trajectoryRect = trajectoryGo.GetComponent<RectTransform>();
+trajectoryRect.anchorMin = new Vector2(0.5f, 0.5f);
+trajectoryRect.anchorMax = new Vector2(0.5f, 0.5f);
+trajectoryRect.pivot = new Vector2(0.5f, 0.5f);
+trajectoryRect.anchoredPosition = Vector2.zero;
+trajectoryRect.sizeDelta = new Vector2(mapSize - 8f, mapSize - 8f);
+var trajectoryLine = trajectoryGo.AddComponent<MinimapTrajectory>();
+trajectoryLine.raycastTarget = false;
+trajectoryLine.color = new Color(0.45f, 1f, 1f, 0.55f);
+
 var markerGo = new GameObject("Ship Marker", typeof(RectTransform));
 markerGo.transform.SetParent(mapGo.transform, false);
 var markerRect = markerGo.GetComponent<RectTransform>();
@@ -302,6 +314,11 @@ minimap.blips = planetTransforms.ToArray();
 minimap.blipRects = blipRects.ToArray();
 minimap.worldRadius = 4600f;
 minimap.mapSize = mapSize - 8f;
+minimap.trajectory = trajectoryLine;
+minimap.predictionSeconds = 30f;
+minimap.predictionStep = 0.1f;
+minimap.trajectoryColor = new Color(0.45f, 1f, 1f, 0.55f);
+minimap.trajectoryWidth = 2f;
 
 summary.AppendLine($"  {"Ship",-7} r={startDistance,5:0.0} from Terra  v={startVelocity.magnitude,5:0.00} u/s  (W/S thrust, A/D turn, R respawn)");
 

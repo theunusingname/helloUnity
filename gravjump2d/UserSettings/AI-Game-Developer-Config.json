@@ -281,7 +281,9 @@
     }
   ],
   "resources": [],
-  "skillAutoGenerate": {},
+  "skillAutoGenerate": {
+    "rider-junie": true
+  },
   "toolFormat": "Rql",
   "toolTextEscaping": "Minimal",
   "timeoutMs": 10000,
@@ -289,5 +291,5 @@
   "maxConsecutiveConnectionFailures": 0,
   "connectTimeoutSeconds": 0,
   "generateSkillFiles": false,
-  "skillsPath": ".claude/skills"
+  "skillsPath": ".opencode/skills"
 }

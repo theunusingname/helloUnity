@@ -7,6 +7,7 @@ namespace GravJump
 {
     /// <summary>
     /// Arcade flight for the player ship: W/S thrust and retro-thrust, A/D turn, R to respawn.
+    /// Gamepad: left stick steers toward a world-space direction, left trigger gives analog thrust.
     /// Gravity comes from <see cref="GravityBody"/>, so the ship coasts on real orbits between burns.
     /// </summary>
     [RequireComponent(typeof(Rigidbody2D))]
@@ -29,6 +30,14 @@ namespace GravJump
 
         [Tooltip("How fast the turn rate is reached, degrees per second squared.")]
         public float turnAcceleration = 1200f;
+
+        [Header("Gamepad")]
+        [Tooltip("Left stick magnitude below which the stick is ignored.")]
+        [Range(0f, 0.9f)]
+        public float gamepadStickDeadzone = 0.2f;
+
+        [Tooltip("How strongly the ship turns toward the stick direction, per degree of error.")]
+        public float gamepadTurnResponse = 10f;
 
         [Header("Visuals")]
         [Tooltip("Object shown while the engine burns.")]
@@ -53,7 +62,11 @@ namespace GravJump
         void FixedUpdate()
         {
             float turn = 0f;
+            float thrustPower = 0f;
             bool brake = false;
+            bool hasGamepadDirection = false;
+            float gamepadTargetAngle = 0f;
+            float gamepadTurnScale = 1f;
             isThrusting = false;
 
 #if ENABLE_INPUT_SYSTEM
@@ -61,24 +74,58 @@ namespace GravJump
             if (keyboard != null)
             {
                 turn = (keyboard.aKey.isPressed ? 1f : 0f) - (keyboard.dKey.isPressed ? 1f : 0f);
-                isThrusting = keyboard.wKey.isPressed || keyboard.upArrowKey.isPressed;
+                thrustPower = (keyboard.wKey.isPressed || keyboard.upArrowKey.isPressed) ? 1f : 0f;
                 brake = keyboard.sKey.isPressed || keyboard.downArrowKey.isPressed;
                 if (keyboard.rKey.wasPressedThisFrame) Respawn();
             }
+
+            var gamepad = Gamepad.current;
+            if (gamepad != null)
+            {
+                Vector2 stick = gamepad.leftStick.ReadValue();
+                float stickMagnitude = stick.magnitude;
+                if (stickMagnitude > gamepadStickDeadzone)
+                {
+                    hasGamepadDirection = true;
+                    // Ship sprite faces +Y, so subtract 90 degrees from the stick angle.
+                    gamepadTargetAngle = Mathf.Atan2(stick.y, stick.x) * Mathf.Rad2Deg - 90f;
+                    gamepadTurnScale = Mathf.Lerp(0.35f, 1f,
+                        Mathf.InverseLerp(gamepadStickDeadzone, 1f, stickMagnitude));
+                }
+
+                float trigger = Mathf.Clamp01(gamepad.leftTrigger.ReadValue());
+                thrustPower = Mathf.Max(thrustPower, trigger);
+
+                if (gamepad.startButton.wasPressedThisFrame) Respawn();
+            }
 #else
             turn = -Input.GetAxisRaw("Horizontal");
-            isThrusting = Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow);
+            thrustPower = (Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow)) ? 1f : 0f;
             brake = Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow);
             if (Input.GetKeyDown(KeyCode.R)) Respawn();
 #endif
 
-            body.angularVelocity = Mathf.MoveTowards(
-                body.angularVelocity,
-                turn * turnSpeed,
-                turnAcceleration * Time.fixedDeltaTime);
+            if (hasGamepadDirection)
+            {
+                float delta = Mathf.DeltaAngle(body.rotation, gamepadTargetAngle);
+                float maxRate = turnSpeed * gamepadTurnScale;
+                float desiredRate = Mathf.Clamp(delta * gamepadTurnResponse, -maxRate, maxRate);
+                body.angularVelocity = Mathf.MoveTowards(
+                    body.angularVelocity,
+                    desiredRate,
+                    turnAcceleration * Time.fixedDeltaTime);
+            }
+            else
+            {
+                body.angularVelocity = Mathf.MoveTowards(
+                    body.angularVelocity,
+                    turn * turnSpeed,
+                    turnAcceleration * Time.fixedDeltaTime);
+            }
 
+            isThrusting = thrustPower > 0.05f;
             if (isThrusting)
-                body.AddForce(transform.up * (thrust * body.mass));
+                body.AddForce(transform.up * (thrust * thrustPower * body.mass));
 
             if (brake && body.linearVelocity.sqrMagnitude > 0.04f)
                 body.AddForce(-body.linearVelocity.normalized * (reverseThrust * body.mass));
